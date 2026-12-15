@@ -42,7 +42,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GOOGLE_AI_STUDIO.GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           config.model: "gemini/gemini-3.8-flash"
-          config.fallback_models: '["gemini/gemini-4-hydrogen", "gemini/gemini-3.1-flash"]'
+          config.fallback_models: '["gemini/gemini-4-hydrogen"]'
           config.output_run_details: "true"
           config.output_run_cost: "true"
           github_action_config.auto_review: "true"
@@ -79,9 +79,14 @@ jobs:
       - name: Read the AI verdict for this commit
         id: verdict
         run: |
-          verdict=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs" -X GET -f check_name="PR Agent - Review" --jq '.check_runs[0].conclusion // "missing"')
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            verdict=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs" -X GET -f check_name="PR Agent - Review" --jq '.check_runs[0].conclusion // "missing"')
+            [ "$verdict" != "missing" ] && break
+            sleep 5
+          done
           echo "AI verdict: $verdict" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+          [ "$verdict" != "missing" ]
       - name: Merge to staging and start the deploy
         if: ${{ steps.verdict.outputs.verdict == 'success' || steps.verdict.outputs.verdict == 'neutral' }}
         run: |
