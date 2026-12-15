@@ -1,0 +1,88 @@
+name: PR review
+
+on:
+  pull_request:
+    branches: [staging]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm run lint
+      - run: npm test
+
+  ai-review:
+    needs: checks
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      checks: write
+      statuses: read
+    steps:
+      # PR-Agent 0.51.0, pinned by digest so the image cannot change by itself
+      - uses: docker://pragent/pr-agent@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANTHROPIC.KEY: ${{ secrets.ANTHROPIC_KEY }}
+          config.model: "anthropic/claude-sonnet-5-5"
+          config.fallback_models: "[]"
+          config.output_run_details: "true"
+          config.output_run_cost: "true"
+          github_action_config.auto_review: "true"
+          github_action_config.auto_describe: "false"
+          github_action_config.auto_improve: "false"
+          github_action_config.pr_actions: '["opened", "reopened", "ready_for_review"]'
+          # Review again after every push. PR-Agent skips pushes unless this is on.
+          github_action_config.handle_push_trigger: "true"
+          github_action_config.push_trigger_ignore_merge_commits: "false"
+          github_action_config.push_commands: '["/review"]'
+          pr_reviewer.require_merge_recommendation: "true"
+          pr_reviewer.publish_merge_recommendation_status: "true"
+          # A high risk rating alone would block a PR with nothing to fix
+          pr_reviewer.require_risk_assessment: "false"
+          pr_reviewer.max_changed_lines: "1000000"
+
+  merge:
+    needs: ai-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Read the AI verdict for this commit
+        id: verdict
+        run: |
+          verdict=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs" -X GET -f check_name="PR Agent - Review" --jq '.check_runs[0].conclusion // "missing"')
+          echo "AI verdict: $verdict" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+      - name: Merge to staging and start the deploy
+        if: ${{ steps.verdict.outputs.verdict == 'success' || steps.verdict.outputs.verdict == 'neutral' }}
+        run: |
+          gh pr merge "$PR" --merge --match-head-commit "$SHA"
+          # A merge made with the workflow token does not start push workflows, so start it here
+          gh workflow run deploy-staging.yml --ref staging

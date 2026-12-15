@@ -1,0 +1,10 @@
+{
+  "name": "pr-agent-test",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "find src test -name '*.js' -exec node --check {} +",
+    "test": "node --test"
+  }
+}

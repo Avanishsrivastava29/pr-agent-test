@@ -1,0 +1,16 @@
+name: Deploy staging (dummy)
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "Pretend deploy of $(git rev-parse --short HEAD) to staging"
