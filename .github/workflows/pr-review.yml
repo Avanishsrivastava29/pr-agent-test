@@ -61,6 +61,8 @@ jobs:
 
   merge:
     needs: ai-review
+    # Trial mode: nothing merges until the repository variable AI_AUTO_MERGE is "true"
+    if: ${{ vars.AI_AUTO_MERGE == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
