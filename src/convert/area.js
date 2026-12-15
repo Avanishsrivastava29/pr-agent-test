@@ -32,7 +32,7 @@ export function acreToSquareMetre(value) {
 /** Converts squareMetre to acre. */
 export function squareMetreToAcre(value) {
   assertNumber(value);
-  return value * PER_SQUAREMETRE.acre;
+  return value / PER_SQUAREMETRE.acre;
 }
 
 /** Converts squareFoot to squareMetre. */

@@ -36,3 +36,7 @@ test("converts squareMetre to squareKilometre", () => {
 test("rejects a value that is not a number", () => {
   assert.throws(() => area.squareMetreToHectare("5"), TypeError);
 });
+
+test("converts squareMetre to acre", () => {
+  close(area.squareMetreToAcre(4046.8564224), 1);
+});
