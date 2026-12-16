@@ -39,7 +39,7 @@ jobs:
           ocr_version: "1.14.14"
           llm_url: https://generativelanguage.googleapis.com/v1beta/openai
           llm_auth_token: ${{ secrets.GEMINI_API_KEY }}
-          llm_model: gemini-3.8-flash
+          llm_model: gemini-4-hydrogen
           llm_use_anthropic: "false"
           llm_protocol: openai
           llm_extra_body: "{}"
